@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="night">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Steam Lookup{% endblock %}</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
+
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet">
+  <!-- sem este arquivo, só os temas light e dark funcionam -->
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <style>
+    #fundo { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+    /* cards levemente transparentes, para as ondas aparecerem atrás */
+    article.bg-base-100 { background-color: color-mix(in oklab, var(--color-base-100) 85%, transparent); }
+  </style>
+</head>
+<body class="isolate min-h-screen flex flex-col bg-base-300 text-base-content">
+
+  <canvas id="fundo" aria-hidden="true"></canvas>
+
+  <header class="w-full max-w-5xl mx-auto px-5 py-5">
+    <a href="/" class="text-lg font-bold tracking-tight">Steam<span class="text-primary">Lookup</span></a>
+  </header>
+
+  <main class="flex-1 w-full max-w-5xl mx-auto px-5 pb-16 flex flex-col">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="w-full max-w-5xl mx-auto px-5 py-6 text-sm text-base-content/60">
+    Dados da Steam Web API. Projeto sem vínculo com a Valve.
+  </footer>
+
+  <!-- Fundo animado: ondas em camadas, com luz correndo pelas bordas (WebGL) -->
+  <script>
+  (() => {
+    const VELOCIDADE = 0.4;   // 2.0 = dobro da velocidade
+    const BRILHO = 1.0;       // 0.5 = bem discreto, 1.5 = forte
+
+    const canvas = document.getElementById("fundo");
+    const gl = canvas.getContext("webgl", { antialias: false });
+    if (!gl) return;          // sem WebGL, fica só a cor do tema
+
+    const vertex = "attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }";
+    const fragment = `
+      precision highp float;
+      uniform vec2 res; uniform float t, brilho;
+      void main() {
+        vec2 q = (gl_FragCoord.xy * 2. - res) / max(res.y, res.x * .62);
+        vec2 p = mat2(.82, -.57, .57, .82) * q;      // inclina as ondas
+        float px = 2. / max(res.y, res.x * .62);
+        vec3 col = vec3(.030, .050, .100);
+
+        for (int i = 0; i < 6; i++) {
+          float k = float(i);
+          float a1 = p.y * 1.25 + k * .75 + t * .22, a2 = p.y * 2.1 - k * 1.3 - t * .15;
+          float curva = -1.75 + k * .62 + .36 * sin(a1) + .13 * sin(a2);
+          float inclina = .45 * cos(a1) + .273 * cos(a2);
+          float d = (p.x - curva) / sqrt(1. + inclina * inclina);   // distância até a borda
+          float dentro = smoothstep(-px, px, d);
+
+          // luz que corre pela borda de cada onda
+          float luz = pow(.5 + .5 * sin(p.y * 1.7 - t * .55 + k * 2.1), 5.);
+
+          vec3 tom = mix(vec3(.07, .20, .34), vec3(.15, .16, .36), .5 + .5 * sin(k * 1.9 + p.y));
+          vec3 onda = mix(vec3(.028, .045, .092), tom, exp(-max(d, 0.) * 3.2) * (.55 + .45 * luz) * brilho);
+
+          col *= 1. - .5 * exp(min(d, 0.) * 8.) * (1. - dentro);    // sombra na onda de trás
+          col = mix(col, onda, dentro);
+          col += vec3(.45, .72, .95) * brilho *
+                 (exp(-abs(d) / (px * 1.3)) * (.14 + .62 * luz) + exp(-abs(d) * 22.) * .13 * luz);
+        }
+        // ruído mínimo, evita faixas no degradê
+        col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 200.;
+        gl_FragColor = vec4(col, 1.);
+      }`;
+
+    const prog = gl.createProgram();
+    for (const [tipo, fonte] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+      const sh = gl.createShader(tipo);
+      gl.shaderSource(sh, fonte); gl.compileShader(sh); gl.attachShader(prog, sh);
+    }
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { canvas.remove(); return; }
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const pos = gl.getAttribLocation(prog, "a");
+    gl.enableVertexAttribArray(pos);
+    gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
+    const u = n => gl.getUniformLocation(prog, n);
+    const uRes = u("res"), uT = u("t"), uBrilho = u("brilho");
+
+    const parado = matchMedia("(prefers-reduced-motion: reduce)");
+    function desenhar(ms) {
+      const dpr = Math.min(devicePixelRatio || 1, 1.5);
+      const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
+      gl.uniform2f(uRes, w, h);
+      gl.uniform1f(uT, parado.matches ? 8 : ms / 1000 * VELOCIDADE);
+      gl.uniform1f(uBrilho, BRILHO);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function loop(ms) { desenhar(ms); if (!parado.matches) requestAnimationFrame(loop); }
+    requestAnimationFrame(loop);
+    addEventListener("resize", () => { if (parado.matches) desenhar(0); });
+    parado.addEventListener("change", () => requestAnimationFrame(loop));
+  })();
+  </script>
+
+</body>
+</html>

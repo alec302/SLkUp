@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Steam Lookup · Buscar perfil{% endblock %}
+
+{% block content %}
+<section class="my-auto w-full max-w-2xl py-12">
+  <h1 class="text-4xl sm:text-6xl font-bold tracking-tight text-balance">O que essa pessoa anda jogando?</h1>
+  <p class="mt-5 text-lg text-base-content/70">Cole um SteamID64 e veja o perfil e os jogos das últimas 2 semanas.</p>
+
+  <form action="/profile" method="get" class="mt-8">
+    <label for="steam_id" class="block mb-2 text-sm font-medium">SteamID64</label>
+    <div class="flex flex-col sm:flex-row gap-3">
+      <input
+        id="steam_id" name="steam_id" type="text" inputmode="numeric" autocomplete="off" required
+        placeholder="76561198000000000"
+        value="{{ steam_id or '' }}"
+        class="input input-lg w-full tabular-nums {{ 'input-error' if error }}"
+      >
+      <button type="submit" class="btn btn-primary btn-lg">Buscar</button>
+    </div>
+    {% if error %}
+    <p role="alert" class="mt-3 text-error">{{ error }}</p>
+    {% else %}
+    <p class="mt-3 text-sm text-base-content/60">São 17 dígitos, começando com 7656119.</p>
+    {% endif %}
+  </form>
+</section>
+{% endblock %}

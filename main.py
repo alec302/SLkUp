@@ -29,21 +29,49 @@ def home(request: Request):
     return templates.TemplateResponse(request, "index.html", {})
 
 @app.get("/profile", response_class=HTMLResponse)
-async def get_profile_info(request: Request, steam_id:str):
+async def get_profile_info(request: Request, identifier:str):
 
+    url_name = "https://api.steampowered.com/ISteamUser/ResolveVanityURL/v1/"
     url_pro = "https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/"
     url_games= "https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v0001/"
     url_achievements = "https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/"
+
+    params_name = {"key": STEAM_API_KEY, "vanityurl":identifier}
+
+    params_pro = None
+    params_games = None
+
+    steam_id = None
+
+    if not identifier.isdigit():
+
+        async with httpx.AsyncClient(timeout=12) as client:
+            resp_name = await client.get(url_name, params=params_name)
+
+            steam_id = resp_name.json()["response"].get("steamid")
+            success = resp_name.json()["response"]["success"]
+        
+        if success != 1:
+            return templates.TemplateResponse(
+                request,
+                "index.html",
+                {"error":"O Perfil não existe", "identifier":identifier},
+                status_code=404
+        )   
+
+    elif len(identifier) != 17:
+        return templates.TemplateResponse(
+                request, 
+                "index.html",
+                {"error":"Steam ID deve ter 17 caractéres", "identifier":identifier}, 
+                status_code=400
+        )
+    
+    else:
+        steam_id = identifier
+
     params_pro = {"key": STEAM_API_KEY, "steamids": steam_id}
     params_games = {"key": STEAM_API_KEY, "steamid": steam_id}
-
-    if len(steam_id) != 17:
-            return templates.TemplateResponse(
-                    request, 
-                    "index.html",
-                    {"error":"Steam ID deve ter 17 caractéres", "steam_id":steam_id}, 
-                    status_code=400
-    ) 
 
     async with httpx.AsyncClient(timeout=12) as client:
     
@@ -61,7 +89,7 @@ async def get_profile_info(request: Request, steam_id:str):
         return templates.TemplateResponse(
                 request, 
                 "index.html",
-                {"error":"Perfil não encontrado", "steam_id":steam_id}, 
+                {"error":"Perfil não encontrado", "identifier":steam_id}, 
                 status_code=404
         )
 
@@ -84,7 +112,7 @@ async def get_profile_info(request: Request, steam_id:str):
         tarefas = []
 
         for game in games:
-            params_achievements = {"key": STEAM_API_KEY, "steamid": steam_id, "appid":game["appid"], "l":"Brazilian"}
+            params_achievements = {"key": STEAM_API_KEY, "steamid": steam_id, "appid":game["appid"], "l":"brazilian"}
             tarefas.append(client.get(url_achievements, params=params_achievements))
         respostas = await asyncio.gather(*tarefas)
 
@@ -101,7 +129,7 @@ async def get_profile_info(request: Request, steam_id:str):
                 done+=1
             
             achievements_list.append({
-                "name":achievement["name"],
+                "name":achievement.get("name", achievement["apiname"]),
                 "achieved":bool(achievement["achieved"]),
                 "unlock_time":achievement["unlocktime"]
     })

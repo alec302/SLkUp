@@ -42,6 +42,25 @@ Cada busca faz as chamadas à Steam em duas rodadas:
 
 Assim, o tempo de resposta depende da chamada mais lenta de cada rodada, e não da soma de todas.
 
+## Desempenho
+
+Tempo de carregamento da página de perfil, antes e depois de paralelizar as chamadas:
+
+| Versão | Mediana | Menor | Maior |
+|---|---|---|---|
+| Em fila (requests) | 2,40 s | 2,06 s | 2,72 s |
+| Em paralelo (asyncio e httpx) | 0,70 s | 0,65 s | 1,05 s |
+
+A mediana caiu 71% (3,4 vezes mais rápido). Foram 15 medições de cada versão, alternadas, com o mesmo perfil e a Steam Web API real.
+
+Para repetir o teste, rode cada versão em um terminal e o script em um terceiro:
+
+```bash
+uv run fastapi run main.py --port 8000
+uv run fastapi run main_antes.py --port 8001
+uv run benchmark.py SEU_STEAM_ID
+```
+
 ## Limitações
 
 - Jogos e conquistas só aparecem se o perfil permitir a visualização pública desses dados.

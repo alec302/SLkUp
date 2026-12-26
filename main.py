@@ -45,19 +45,46 @@ async def get_profile_info(request: Request, identifier:str):
 
     if not identifier.isdigit():
 
-        async with httpx.AsyncClient(timeout=12) as client:
-            resp_name = await client.get(url_name, params=params_name)
+        if "https" in identifier:
 
-            steam_id = resp_name.json()["response"].get("steamid")
-            success = resp_name.json()["response"]["success"]
+            link_id = identifier.split("/")
+
+            if link_id[4].isdigit():
+
+                steam_id = link_id[4]
+            
+            else:
+
+                params_name["vanityurl"] = link_id[4]
+
+                async with httpx.AsyncClient(timeout=12) as client:
+                    resp_name = await client.get(url_name, params=params_name)
+
+                    steam_id = resp_name.json()["response"].get("steamid")
+                    success = resp_name.json()["response"]["success"]
         
-        if success != 1:
-            return templates.TemplateResponse(
-                request,
-                "index.html",
-                {"error":"O Perfil não existe", "identifier":identifier},
-                status_code=404
-        )   
+                if success != 1:
+                    return templates.TemplateResponse(
+                        request,
+                        "index.html",
+                        {"error":"O Perfil não existe", "identifier":identifier},
+                        status_code=404
+                )     
+
+        else:    
+            async with httpx.AsyncClient(timeout=12) as client:
+                resp_name = await client.get(url_name, params=params_name)
+
+                steam_id = resp_name.json()["response"].get("steamid")
+                success = resp_name.json()["response"]["success"]
+        
+            if success != 1:
+                return templates.TemplateResponse(
+                    request,
+                    "index.html",
+                    {"error":"O Perfil não existe", "identifier":identifier},
+                    status_code=404
+            )   
 
     elif len(identifier) != 17:
         return templates.TemplateResponse(

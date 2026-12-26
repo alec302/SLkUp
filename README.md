@@ -1,12 +1,16 @@
 # Steam Lookup
 
-Aplicação web que mostra o perfil de um jogador da Steam, os jogos das últimas 2 semanas e as conquistas de cada um, a partir do SteamID64.
+Aplicação web que mostra o perfil de um jogador da Steam, os jogos das últimas 2 semanas e as conquistas de cada um.
+
+Acesse: https://steamlookup.vercel.app
+
+A busca aceita o SteamID64, o nome da URL personalizada ou o link do perfil.
 
 ## Tecnologias
 
 - Python e FastAPI
 - httpx e asyncio
-- Jinja2, Tailwind CSS e DaisyUI
+- Jinja2, Tailwind CSS, DaisyUI e WebGL
 - Steam Web API
 
 ## Como rodar
@@ -42,6 +46,8 @@ Cada busca faz as chamadas à Steam em duas rodadas:
 
 Assim, o tempo de resposta depende da chamada mais lenta de cada rodada, e não da soma de todas.
 
+Quando a busca usa o nome da URL personalizada, uma chamada anterior converte esse nome no SteamID64.
+
 ## Desempenho
 
 Tempo de carregamento da página de perfil, antes e depois de paralelizar as chamadas:
@@ -64,6 +70,6 @@ uv run benchmark.py SEU_STEAM_ID
 ## Limitações
 
 - Jogos e conquistas só aparecem se o perfil permitir a visualização pública desses dados.
-- A busca aceita apenas o SteamID64, não o nome de usuário.
+- A busca não encontra pelo nome de exibição, porque ele pode se repetir entre contas.
 
 Projeto sem vínculo com a Valve.

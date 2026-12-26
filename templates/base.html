@@ -7,13 +7,13 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎮</text></svg>">
 
   <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet">
-  <!-- sem este arquivo, só os temas light e dark funcionam -->
+
   <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 
   <style>
     #fundo { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
-    /* cards levemente transparentes, para as ondas aparecerem atrás */
+
     article.bg-base-100 { background-color: color-mix(in oklab, var(--color-base-100) 85%, transparent); }
   </style>
 </head>
@@ -33,25 +33,26 @@
     Dados da Steam Web API. Projeto sem vínculo com a Valve.
   </footer>
 
-  <!-- Fundo animado: ondas em camadas, com luz correndo pelas bordas (WebGL) -->
   <script>
   (() => {
-    const VELOCIDADE = 0.4;   // 2.0 = dobro da velocidade
+    const VELOCIDADE = 1.0;   // 2.0 = dobro da velocidade
     const BRILHO = 1.0;       // 0.5 = bem discreto, 1.5 = forte
 
     const canvas = document.getElementById("fundo");
     const gl = canvas.getContext("webgl", { antialias: false });
-    if (!gl) return;          // sem WebGL, fica só a cor do tema
+    window.fundo = { cores() {}, acelerar() {} };   // sem WebGL, fica só a cor do tema
+    if (!gl) return;
 
     const vertex = "attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }";
     const fragment = `
       precision highp float;
       uniform vec2 res; uniform float t, brilho;
+      uniform vec3 corFundo, corBase, corA, corB, corLuz;
       void main() {
         vec2 q = (gl_FragCoord.xy * 2. - res) / max(res.y, res.x * .62);
         vec2 p = mat2(.82, -.57, .57, .82) * q;      // inclina as ondas
         float px = 2. / max(res.y, res.x * .62);
-        vec3 col = vec3(.030, .050, .100);
+        vec3 col = corFundo;
 
         for (int i = 0; i < 6; i++) {
           float k = float(i);
@@ -64,12 +65,12 @@
           // luz que corre pela borda de cada onda
           float luz = pow(.5 + .5 * sin(p.y * 1.7 - t * .55 + k * 2.1), 5.);
 
-          vec3 tom = mix(vec3(.07, .20, .34), vec3(.15, .16, .36), .5 + .5 * sin(k * 1.9 + p.y));
-          vec3 onda = mix(vec3(.028, .045, .092), tom, exp(-max(d, 0.) * 3.2) * (.55 + .45 * luz) * brilho);
+          vec3 tom = mix(corA, corB, .5 + .5 * sin(k * 1.9 + p.y));
+          vec3 onda = mix(corBase, tom, exp(-max(d, 0.) * 3.2) * (.55 + .45 * luz) * brilho);
 
           col *= 1. - .5 * exp(min(d, 0.) * 8.) * (1. - dentro);    // sombra na onda de trás
           col = mix(col, onda, dentro);
-          col += vec3(.45, .72, .95) * brilho *
+          col += corLuz * brilho *
                  (exp(-abs(d) / (px * 1.3)) * (.14 + .62 * luz) + exp(-abs(d) * 22.) * .13 * luz);
         }
         // ruído mínimo, evita faixas no degradê
@@ -93,22 +94,85 @@
     const u = n => gl.getUniformLocation(prog, n);
     const uRes = u("res"), uT = u("t"), uBrilho = u("brilho");
 
+    // cores atuais e cores de destino: a troca acontece aos poucos
+    const atual = {
+      corFundo: [.030, .050, .100], corBase: [.028, .045, .092],
+      corA: [.07, .20, .34], corB: [.15, .16, .36], corLuz: [.45, .72, .95],
+    };
+    let destino = atual;
+    const uCores = Object.fromEntries(Object.keys(atual).map(n => [n, u(n)]));
+
+    // cor com matiz h e brilho percebido fixo, para o texto continuar legível em qualquer cor
+    function cor(h, s, alvo) {
+      const f = n => { const k = (n + h / 30) % 12; return .5 - s * .5 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+      const rgb = [f(0), f(8), f(4)];
+      const luma = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
+      return rgb.map(c => Math.min(1, c * alvo / luma));
+    }
+
     const parado = matchMedia("(prefers-reduced-motion: reduce)");
-    function desenhar(ms) {
+    let fase = 0, vel = VELOCIDADE, velDestino = VELOCIDADE, antes = null;
+    // continua as ondas de onde a página anterior parou
+    try {
+      const salvo = JSON.parse(sessionStorage.getItem("fundo"));
+      if (salvo) { fase = salvo.fase; vel = salvo.vel; }
+    } catch {}
+    addEventListener("pagehide", () => {
+      try { sessionStorage.setItem("fundo", JSON.stringify({ fase, vel })); } catch {}
+    });
+
+    function desenhar() {
       const dpr = Math.min(devicePixelRatio || 1, 1.5);
       const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
       if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
       gl.uniform2f(uRes, w, h);
-      gl.uniform1f(uT, parado.matches ? 8 : ms / 1000 * VELOCIDADE);
+      gl.uniform1f(uT, parado.matches ? 8 : fase);
       gl.uniform1f(uBrilho, BRILHO);
+      for (const n in atual) gl.uniform3fv(uCores[n], atual[n]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    function loop(ms) { desenhar(ms); if (!parado.matches) requestAnimationFrame(loop); }
+    function loop(ms) {
+      const dt = Math.min((ms - (antes ?? ms)) / 1000, .1); antes = ms;
+      vel += (velDestino - vel) * (1 - Math.exp(-dt * 2.2));
+      fase += dt * vel;
+      const m = parado.matches ? 1 : 1 - Math.exp(-dt * 1.6);
+      for (const n in atual) atual[n] = atual[n].map((c, i) => c + (destino[n][i] - c) * m);
+      desenhar();
+      if (!parado.matches) requestAnimationFrame(loop);
+    }
     requestAnimationFrame(loop);
-    addEventListener("resize", () => { if (parado.matches) desenhar(0); });
+    addEventListener("resize", () => { if (parado.matches) desenhar(); });
     parado.addEventListener("change", () => requestAnimationFrame(loop));
+
+    window.fundo = {
+      cores(h1, h2) {
+        destino = {
+          corFundo: cor(h1, .5, .050), corBase: cor(h1, .5, .045),
+          corA: cor(h1, .66, .170), corB: cor(h2, .55, .165), corLuz: cor(h1, .85, .66),
+        };
+        if (parado.matches) requestAnimationFrame(loop);
+      },
+      acelerar(liga) { velDestino = liga ? VELOCIDADE * 7 : VELOCIDADE; },
+    };
   })();
+
+  document.addEventListener("submit", e => {
+    const botao = e.target.querySelector("button[type=submit]");
+    if (!botao) return;
+    botao.dataset.texto = botao.textContent;
+    botao.textContent = "Buscando...";
+    botao.setAttribute("aria-busy", "true");
+    fundo.acelerar(true);
+  });
+  // voltar pelo navegador devolve o botão ao normal
+  addEventListener("pageshow", () => {
+    document.querySelectorAll("button[aria-busy]").forEach(b => {
+      b.textContent = b.dataset.texto; b.removeAttribute("aria-busy");
+    });
+    fundo.acelerar(false);
+  });
   </script>
+  {% block scripts %}{% endblock %}
 
 </body>
 </html>

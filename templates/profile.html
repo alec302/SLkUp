@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-
+ 
 {% block title %}{{ player.name }} · Steam Lookup{% endblock %}
-
+ 
 {% block content %}
 <!-- ===== Perfil: o fundo é o próprio avatar desfocado ===== -->
 <section class="relative overflow-hidden rounded-2xl bg-base-100">
   <img src="{{ player.avatar }}" alt="" aria-hidden="true"
        class="absolute inset-0 size-full object-cover blur-3xl scale-125 opacity-40">
   <div class="absolute inset-0 bg-base-300/60"></div>
-
+ 
   <div class="relative p-6 sm:p-10 flex flex-col sm:flex-row sm:items-center gap-6">
-    <img src="{{ player.avatar }}" alt="Avatar de {{ player.name }}"
+    <img id="avatar" src="{{ player.avatar }}" alt="Avatar de {{ player.name }}"
          class="size-28 sm:size-36 rounded-xl shrink-0"
          style="box-shadow: 0 0 0 4px var({{ '--color-success' if player.online else '--color-neutral' }})">
-
+ 
     <div class="min-w-0 flex-1">
       <h1 class="text-3xl sm:text-5xl font-bold tracking-tight break-words">{{ player.name }}</h1>
       <p class="mt-3">
@@ -30,40 +30,41 @@
     </div>
   </div>
 </section>
-
-<!-- ===== Jogos recentes ===== -->
+ 
 <section class="mt-12">
   <h2 class="text-2xl font-bold">Últimas 2 semanas</h2>
-
+ 
   {% if games %}
   {% set most = games | map(attribute="hours_2weeks") | max %}
   <div class="mt-5 grid items-start gap-5 sm:grid-cols-2 lg:grid-cols-3">
     {% for game in games | sort(attribute="hours_2weeks", reverse=true) %}
     {# o appid é a penúltima parte da URL do ícone: .../apps/730/hash.jpg #}
     {% set appid = game.icon.split("/")[-2] %}
-    <article class="rounded-xl overflow-hidden bg-base-100 flex flex-col">
-      <!-- Se a capa não existir, a imagem some e fica o nome do jogo no lugar -->
+    {% set completo = game.total_game_achievements and game.ach_achieved == game.total_game_achievements %}
+    <article class="jogo {{ 'completo' if completo }} relative rounded-xl overflow-hidden bg-base-100 flex flex-col">
+
       <div class="relative aspect-[460/215] bg-base-200 grid place-items-center p-4 text-center">
         <span class="font-semibold text-base-content/60">{{ game.name }}</span>
         <img src="https://cdn.akamai.steamstatic.com/steam/apps/{{ appid }}/header.jpg" alt=""
              onerror="this.remove()" class="absolute inset-0 size-full object-cover">
+        {% if completo %}<span class="selo">100%</span>{% endif %}
       </div>
       <div class="p-4 flex-1 flex flex-col">
         <h3 class="font-semibold leading-snug truncate" title="{{ game.name }}">{{ game.name }}</h3>
         <div class="mt-auto pt-4">
           <div class="flex justify-between text-sm tabular-nums">
-            <span class="font-medium">{{ game.hours_2weeks | round(1) }} h recentes</span>
-            <span class="text-base-content/60">{{ game.hours_total | round(1) }} h no total</span>
+            <span class="font-medium"><span data-conta="{{ game.hours_2weeks }}">{{ game.hours_2weeks | round(1) }}</span> h recentes</span>
+            <span class="text-base-content/60"><span data-conta="{{ game.hours_total }}">{{ game.hours_total | round(1) }}</span> h no total</span>
           </div>
           <progress class="progress progress-primary mt-2 w-full" aria-label="Tempo recente em {{ game.name }}"
                     value="{{ game.hours_2weeks }}" max="{{ most or 1 }}"></progress>
         </div>
+ 
 
-        <!-- Conquistas: clique para abrir a lista -->
         {% if game.total_game_achievements %}
         <details class="group mt-4">
           <summary class="cursor-pointer list-none flex justify-between gap-3 text-sm tabular-nums">
-            <span class="font-medium">{{ game.ach_achieved }} de {{ game.total_game_achievements }} conquistas</span>
+            <span class="font-medium"><span data-conta="{{ game.ach_achieved }}">{{ game.ach_achieved }}</span> de {{ game.total_game_achievements }} conquistas</span>
             <span class="text-primary group-open:hidden">Ver lista</span>
             <span class="text-primary hidden group-open:inline">Fechar</span>
           </summary>
@@ -91,3 +92,95 @@
   {% endif %}
 </section>
 {% endblock %}
+ 
+{% block scripts %}
+<style>
+  .jogo { --dourado: oklch(82% .14 85); transition: transform .25s ease-out, box-shadow .25s; }
+  .jogo.solto { transition-duration: .08s; }
+ 
+
+  .jogo::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s;
+    background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / .13), transparent 55%);
+  }
+  .jogo.solto::after { opacity: 1; }
+ 
+  .completo { box-shadow: 0 0 0 2px var(--dourado), 0 6px 32px -8px color-mix(in oklab, var(--dourado) 55%, transparent); }
+  .completo summary > span:first-child { color: var(--dourado); }
+  .completo .progress { color: var(--dourado); }
+  .completo::before {
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(105deg, transparent 42%, rgb(255 244 210 / .38) 50%, transparent 58%);
+    transform: translateX(-100%); animation: brilho 6s ease-in-out 1.4s infinite;
+  }
+  @keyframes brilho { 0% { transform: translateX(-100%); } 25%, 100% { transform: translateX(100%); } }
+  .selo {
+    position: absolute; top: .75rem; right: .75rem; padding: .15rem .6rem; border-radius: 99px;
+    background: var(--dourado); color: oklch(25% .05 85); font-size: .875rem; font-weight: 700;
+  }
+  @media (prefers-reduced-motion: reduce) { .completo::before { animation: none; } .jogo { transition: none; } }
+</style>
+<script>
+(() => {
+
+  const foto = new Image();
+  foto.crossOrigin = "anonymous";
+  foto.onload = () => {
+    try {
+      const n = 32, c = document.createElement("canvas"); c.width = c.height = n;
+      const ctx = c.getContext("2d"); ctx.drawImage(foto, 0, 0, n, n);
+      const px = ctx.getImageData(0, 0, n, n).data;
+      const faixas = Array.from({ length: 12 }, () => ({ peso: 0, soma: 0 }));   
+      for (let i = 0; i < px.length; i += 4) {
+        const [r, g, b] = [px[i] / 255, px[i + 1] / 255, px[i + 2] / 255];
+        const max = Math.max(r, g, b), croma = max - Math.min(r, g, b);
+        if (croma < .06) continue;                                               
+        const h = 60 * (max === r ? ((g - b) / croma + 6) % 6 : max === g ? (b - r) / croma + 2 : (r - g) / croma + 4);
+        const f = faixas[Math.floor(h / 30) % 12]; f.peso += croma ** 2; f.soma += croma ** 2 * h;   
+      }
+      const ordem = faixas.filter(f => f.peso).sort((a, b) => b.peso - a.peso);
+      if (!ordem.length || ordem[0].peso < .6) return;                             
+      const h1 = ordem[0].soma / ordem[0].peso;
+      const longe = h => { const d = Math.abs(h - h1); return Math.min(d, 360 - d) > 25; };
+      const outra = ordem.slice(1).find(f => f.peso > ordem[0].peso * .25 && longe(f.soma / f.peso));
+      fundo.cores(h1, outra ? outra.soma / outra.peso : (h1 + 28) % 360);
+    } catch {}                                                                    
+  };
+  const src = document.getElementById("avatar").src;
+  foto.src = src.startsWith("http") ? src + "?cores" : src;
+ 
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+ 
+ 
+  const suave = x => 1 - Math.pow(1 - x, 3);
+  document.querySelectorAll(".jogo").forEach((card, i) => {
+    const espera = Math.min(i, 9) * 90;
+    card.animate([{ opacity: 0, translate: "0 28px" }, { opacity: 1, translate: "0 0" }],
+      { duration: 600, delay: espera, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
+ 
+    const barra = card.querySelector("progress"), cheia = barra.value;
+    const numeros = [...card.querySelectorAll("[data-conta]")].map(el => ({
+      el, final: el.textContent, valor: Number(el.dataset.conta), casas: (el.textContent.split(".")[1] || "").length }));
+    const inicio = performance.now() + espera + 150;
+    (function passo(agora) {
+      const x = Math.max(0, Math.min((agora - inicio) / 1100, 1)), k = suave(x);
+      barra.value = cheia * k;
+      for (const n of numeros) n.el.textContent = x < 1 ? (n.valor * k).toFixed(n.casas) : n.final;
+      if (x < 1) requestAnimationFrame(passo);
+    })(performance.now());
+ 
+
+    if (!matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    card.addEventListener("pointermove", e => {
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      card.classList.add("solto");
+      card.style.setProperty("--mx", x * 100 + "%"); card.style.setProperty("--my", y * 100 + "%");
+      card.style.transform = `perspective(900px) rotateX(${(.5 - y) * 7}deg) rotateY(${(x - .5) * 7}deg)`;
+    });
+    card.addEventListener("pointerleave", () => { card.classList.remove("solto"); card.style.transform = ""; });
+  });
+})();
+</script>
+{% endblock %}
+ 

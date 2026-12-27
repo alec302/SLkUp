@@ -39,6 +39,35 @@
     }
     [data-theme="winter"] .text-success { color: oklch(48% .12 160); }
     [data-theme="winter"] .text-error { color: oklch(50% .19 25); }
+
+    /* Fluxo e Relevo têm mais luz atrás dos textos soltos, então eles ficam mais fortes */
+    [data-theme="night"]:is([data-animacao="fluxo"], [data-animacao="relevo"]) :is(.text-base-content\/60, .text-base-content\/70) {
+      color: color-mix(in oklab, var(--color-base-content) 88%, transparent);
+    }
+
+    /* ===== Tela de configurações: a página some e o fundo aparece ao vivo atrás ===== */
+    body > :is(header, main, footer) { transition: opacity .25s; }
+    html:has(#config[open]) { overflow: hidden; }
+    html:has(#config[open]) body > :is(header, main, footer) { opacity: 0 !important; }
+    #config {
+      position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none;
+      margin: 0; padding: 0; border: 0; background: none; color: var(--color-base-content); overflow-y: auto;
+    }
+    #config[open] { animation: config-entra .32s ease-out; }
+    #config::backdrop { background: none; }
+    @keyframes config-entra { from { opacity: 0; } }
+    #config .cartao { border-radius: .75rem; overflow: hidden; background: color-mix(in oklab, var(--color-base-100) 85%, transparent); }
+    #config .bloco { display: block; width: 100%; text-align: left; cursor: pointer; transition: box-shadow .2s; }
+    #config .bloco canvas { display: block; width: 100%; aspect-ratio: 460 / 215; }
+    #config .bloco[aria-checked="true"] { box-shadow: 0 0 0 2px var(--color-primary); }
+    #config .marca { visibility: hidden; }
+    #config [aria-checked="true"] .marca { visibility: visible; }
+    #config :is(.bloco, .cor):focus-visible, #config .cor:focus-within { outline: 2px solid var(--color-base-content); outline-offset: 4px; }
+    #config .cor { position: relative; width: 2.5rem; height: 2.5rem; border-radius: 99px; cursor: pointer; background: var(--c); }
+    #config .cor[aria-checked="true"], #config .cor.usada { box-shadow: 0 0 0 3px var(--color-base-100), 0 0 0 5px var(--color-primary); }
+    #config .livre { width: auto; padding-inline: 1rem; display: grid; place-items: center; color: white; font-size: .875rem; font-weight: 600; text-shadow: 0 1px 3px rgb(0 0 0 / .75); }
+    #config .livre input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    @media (prefers-reduced-motion: reduce) { #config[open] { animation: none; } body > :is(header, main, footer) { transition: none; } }
   </style>
 </head>
 <body class="isolate min-h-screen flex flex-col bg-base-300 text-base-content">
@@ -47,7 +76,7 @@
 
   <header class="w-full max-w-5xl mx-auto px-5 py-5 flex items-center justify-between">
     <a href="/" class="text-lg font-bold tracking-tight">Steam<span class="text-primary">Lookup</span></a>
-    <button type="button" id="tema" class="btn btn-ghost btn-sm">Modo claro</button>
+    <button type="button" id="abrir-config" class="btn btn-ghost btn-sm">Configurações</button>
   </header>
 
   <main class="flex-1 w-full max-w-5xl mx-auto px-5 pb-16 flex flex-col">
@@ -58,73 +87,385 @@
     Dados da Steam Web API. Projeto sem vínculo com a Valve.
   </footer>
 
-  <!-- Fundo animado: ondas em camadas, com luz correndo pelas bordas (WebGL) -->
+  <!-- ===== Configurações ===== -->
+  <dialog id="config" aria-labelledby="config-titulo">
+    <div class="w-full max-w-5xl mx-auto px-5 py-5 flex items-center justify-between">
+      <span class="text-lg font-bold tracking-tight">Steam<span class="text-primary">Lookup</span></span>
+      <button type="button" id="fechar-config" class="btn btn-ghost btn-sm">Voltar</button>
+    </div>
+    <div class="w-full max-w-5xl mx-auto px-5 pb-16">
+      <h1 id="config-titulo" class="text-3xl sm:text-5xl font-bold tracking-tight">Configurações</h1>
+
+      <section id="config-animacao" class="mt-10">
+        <h2 id="rot-animacao" class="text-2xl font-bold">Animação do fundo</h2>
+        <div class="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-labelledby="rot-animacao">
+          <button type="button" role="radio" class="bloco cartao" data-animacao="ondas">
+            <canvas width="460" height="215" aria-hidden="true"></canvas>
+            <span class="block p-4">
+              <span class="flex items-baseline justify-between gap-3"><span class="font-semibold">Ondas</span><span class="marca text-sm text-primary">Em uso</span></span>
+              <span class="block mt-1 text-sm text-base-content/60">Padrão, com as cores do avatar</span>
+            </span>
+          </button>
+          <button type="button" role="radio" class="bloco cartao" data-animacao="fluxo">
+            <canvas width="460" height="215" aria-hidden="true"></canvas>
+            <span class="block p-4">
+              <span class="flex items-baseline justify-between gap-3"><span class="font-semibold">Fluxo</span><span class="marca text-sm text-primary">Em uso</span></span>
+              <span class="block mt-1 text-sm text-base-content/60">Fitas de luz, na cor que você quiser</span>
+            </span>
+          </button>
+          <button type="button" role="radio" class="bloco cartao" data-animacao="relevo">
+            <canvas width="460" height="215" aria-hidden="true"></canvas>
+            <span class="block p-4">
+              <span class="flex items-baseline justify-between gap-3"><span class="font-semibold">Relevo</span><span class="marca text-sm text-primary">Em uso</span></span>
+              <span class="block mt-1 text-sm text-base-content/60">Um mapa vivo, em camadas</span>
+            </span>
+          </button>
+        </div>
+        <div id="config-mouse" hidden>
+          <label class="cartao mt-5 p-5 flex items-center justify-between gap-5 cursor-pointer">
+            <span>
+              <span class="font-medium">Seguir o mouse</span>
+              <span class="block mt-1 text-sm text-base-content/60">O relevo sobe por onde o cursor passa.</span>
+            </span>
+            <input type="checkbox" id="seguir-mouse" class="toggle toggle-primary shrink-0">
+          </label>
+        </div>
+      </section>
+
+      <section id="config-cor" class="mt-10" hidden>
+        <h2 id="rot-cor" class="text-2xl font-bold">Cor</h2>
+        <div class="cartao mt-5 p-5">
+          <div class="flex flex-wrap gap-4" role="radiogroup" aria-labelledby="rot-cor">
+            <button type="button" role="radio" class="cor" data-cor="padrao" style="--c: linear-gradient(135deg, #1a6bb8 50%, #474dbd 50%)" aria-label="Padrão" title="Padrão, igual às Ondas"></button>
+            <button type="button" role="radio" class="cor" data-cor="#1f6feb" style="--c: #1f6feb" aria-label="Azul" title="Azul"></button>
+            <button type="button" role="radio" class="cor" data-cor="#0b8fae" style="--c: #0b8fae" aria-label="Ciano" title="Ciano"></button>
+            <button type="button" role="radio" class="cor" data-cor="#1d8a4e" style="--c: #1d8a4e" aria-label="Verde" title="Verde"></button>
+            <button type="button" role="radio" class="cor" data-cor="#c08a12" style="--c: #c08a12" aria-label="Dourado" title="Dourado"></button>
+            <button type="button" role="radio" class="cor" data-cor="#d2591a" style="--c: #d2591a" aria-label="Laranja" title="Laranja"></button>
+            <button type="button" role="radio" class="cor" data-cor="#c0202f" style="--c: #c0202f" aria-label="Vermelho" title="Vermelho"></button>
+            <button type="button" role="radio" class="cor" data-cor="#d0407f" style="--c: #d0407f" aria-label="Rosa" title="Rosa"></button>
+            <button type="button" role="radio" class="cor" data-cor="#6a35c4" style="--c: #6a35c4" aria-label="Roxo" title="Roxo"></button>
+            <button type="button" role="radio" class="cor" data-cor="#59616e" style="--c: #59616e" aria-label="Grafite" title="Grafite"></button>
+            <label class="cor livre" style="--c: #1a6bb8">Outra cor<input type="color" id="cor-livre" value="#1a6bb8"></label>
+          </div>
+          <label class="mt-6 flex items-center justify-between gap-5 cursor-pointer">
+            <span>
+              <span class="font-medium">Seguir a paleta do perfil</span>
+              <span class="block mt-1 text-sm text-base-content/60">Nos perfis, usa as cores do avatar. No resto do site, a cor escolhida.</span>
+            </span>
+            <input type="checkbox" id="seguir" class="toggle toggle-primary shrink-0">
+          </label>
+        </div>
+      </section>
+
+      <section class="mt-10">
+        <h2 id="rot-modo" class="text-2xl font-bold">Aparência</h2>
+        <div class="mt-5 flex gap-3" role="radiogroup" aria-labelledby="rot-modo">
+          <button type="button" role="radio" class="btn" data-modo="escuro">Modo escuro</button>
+          <button type="button" role="radio" class="btn" data-modo="claro">Modo claro</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- Fundo animado (WebGL). Ondas: camadas com luz correndo pelas bordas. Fluxo: fitas de luz. Relevo: curvas de nível. -->
   <script>
   (() => {
     const VELOCIDADE = 1.0;   // 2.0 = dobro da velocidade
-    const BRILHO = 1.0;       // 0.5 = bem discreto, 1.5 = forte
 
-    const canvas = document.getElementById("fundo");
-    const gl = canvas.getContext("webgl", { antialias: false });
-    window.fundo = { cores() {}, padrao() {}, acelerar() {} };   // sem WebGL, fica só a cor do tema
-    if (!gl) return;
+    // ===== Motor: desenha os quadros. Roda em um Worker, separado da página =====
+    // assim o fundo continua liso mesmo enquanto a página está ocupada montando os cards
+    // (o código dele viaja como texto para o Worker, por isso não usa nada de fora da função)
+    function motor(canvas, avisar) {
+      const RITMO = { ondas: 1, fluxo: 1, relevo: .5 };   // velocidade de cada animação
+      const BRILHO = 1.0;                                  // 0.5 = bem discreto, 1.5 = forte
 
-    const vertex = "attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }";
-    const fragment = `
-      precision highp float;
-      uniform vec2 res; uniform float t, brilho;
-      uniform vec3 corFundo, corBase, corLuz, ondas[6];
-      uniform float claro;
-      void main() {
-        vec2 q = (gl_FragCoord.xy * 2. - res) / max(res.y, res.x * .62);
-        vec2 p = mat2(.82, -.57, .57, .82) * q;      // inclina as ondas
-        float px = 2. / max(res.y, res.x * .62);
-        vec3 col = corFundo;
+      const gl = self.requestAnimationFrame && canvas.getContext("webgl", { antialias: false });
+      if (!gl) return void avisar({ falhou: true });
+      const vertex = "attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }";
+      const fragmentOndas = `
+        precision highp float;
+        uniform vec2 res; uniform float t, brilho;
+        uniform vec3 corFundo, corBase, corLuz, ondas[6];
+        uniform float claro;
+        void main() {
+          vec2 q = (gl_FragCoord.xy * 2. - res) / max(res.y, res.x * .62);
+          vec2 p = mat2(.82, -.57, .57, .82) * q;      // inclina as ondas
+          float px = 2. / max(res.y, res.x * .62);
+          vec3 col = vec3(0.), passa = vec3(1.);       // passa = quanto das ondas de trás ainda aparece
 
-        for (int i = 0; i < 6; i++) {
-          float k = float(i);
-          float a1 = p.y * 1.25 + k * .75 + t * .22, a2 = p.y * 2.1 - k * 1.3 - t * .15;
-          float curva = -1.75 + k * .62 + .36 * sin(a1) + .13 * sin(a2);
-          float inclina = .45 * cos(a1) + .273 * cos(a2);
-          float d = (p.x - curva) / sqrt(1. + inclina * inclina);   // distância até a borda
-          float dentro = smoothstep(-px, px, d);
+          // da onda da frente para a de trás: quando o pixel já está coberto, o resto nem é calculado
+          for (int j = 0; j < 6; j++) {
+            int i = 5 - j;
+            float k = float(i);
+            float a1 = p.y * 1.25 + k * .75 + t * .22, a2 = p.y * 2.1 - k * 1.3 - t * .15;
+            float curva = -1.75 + k * .62 + .36 * sin(a1) + .13 * sin(a2);
+            if (p.x - curva < -1.3) continue;                         // longe demais para esta onda aparecer
+            float inclina = .45 * cos(a1) + .273 * cos(a2);
+            float d = (p.x - curva) / sqrt(1. + inclina * inclina);   // distância até a borda
+            float dentro = smoothstep(-px, px, d);
 
-          // luz que corre pela borda de cada onda
-          float luz = pow(.5 + .5 * sin(p.y * 1.7 - t * .55 + k * 2.1), 5.);
+            // luz que corre pela borda de cada onda
+            float l = .5 + .5 * sin(p.y * 1.7 - t * .55 + k * 2.1), luz = l * l * l * l * l;
 
-          vec3 tom = ondas[i] * (1. + .12 * sin(k * 1.9 + p.y));
-          vec3 longe = mix(tom * .25 + corBase * .4, mix(corBase, tom, .35), claro);
-          vec3 onda = mix(longe, tom, clamp(exp(-max(d, 0.) * mix(3.2, 1.9, claro)) * (.55 + .45 * luz) * brilho, 0., 1.));
+            vec3 cor = i == 5 ? ondas[5] : i == 4 ? ondas[4] : i == 3 ? ondas[3] : i == 2 ? ondas[2] : i == 1 ? ondas[1] : ondas[0];
+            vec3 tom = cor * (1. + .12 * sin(k * 1.9 + p.y));
+            vec3 longe = mix(tom * .25 + corBase * .4, mix(corBase, tom, .35), claro);
+            vec3 onda = mix(longe, tom, clamp(exp(-max(d, 0.) * mix(3.2, 1.9, claro)) * (.55 + .45 * luz) * brilho, 0., 1.));
 
-          col *= 1. - mix(.5, .17, claro) * exp(min(d, 0.) * 8.) * (1. - dentro);    // sombra na onda de trás
-          col = mix(col, onda, dentro);
-          float fio = brilho * (exp(-abs(d) / (px * 1.3)) * (.14 + .62 * luz) + exp(-abs(d) * 22.) * .13 * luz);
-          col = mix(col + corLuz * fio, mix(col, corLuz, clamp(fio * 1.5, 0., 1.)), claro);
+            float fio = brilho * (exp(-abs(d) / (px * 1.3)) * (.14 + .62 * luz) + exp(-abs(d) * 22.) * .13 * luz);
+            float forte = claro * clamp(fio * 1.5, 0., 1.);
+            vec3 soma = corLuz * mix(fio, forte, claro);
+            col += passa * ((1. - forte) * onda * dentro + soma);
+            passa *= (1. - forte) * (1. - dentro) * (1. - mix(.5, .17, claro) * exp(min(d, 0.) * 8.) * (1. - dentro));   // sombra na onda de trás
+            if (passa.x < .002) break;
+          }
+          col += passa * corFundo;
+          // ruído mínimo, evita faixas no degradê
+          col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 200.;
+          gl_FragColor = vec4(col, 1.);
+        }`;
+
+      const fragmentFluxo = `
+        precision highp float;
+        uniform vec2 res; uniform float t, brilho;
+        uniform vec3 corFundo, corBase, fitas[5];
+        uniform float claro;
+        void main() {
+          float escala = max(res.y, res.x * .62), px = 2. / escala;
+          vec2 q = (gl_FragCoord.xy * 2. - res) / escala;
+          vec2 p = mat2(.985, -.174, .174, .985) * q;             // leve subida para a direita
+          float alto = gl_FragCoord.y / res.y;
+          float meio = exp(-pow((alto - .46 - .05 * sin(q.x * .9 + t * .12)) * 1.75, 2.));
+          vec3 col = mix(corFundo, corBase, meio);
+
+          for (int i = 0; i < 5; i++) {
+            float k = float(i);
+            // cada fita tem duas bordas que se cruzam: onde ela torce, fica fina e mais brilhante
+            float centro = -.12 + (k - 2.) * .075
+              + .30 * sin(p.x * (.95 + k * .07) + t * (.20 + k * .018) + k * .55)
+              + .11 * sin(p.x * 2.1 - t * .16 + k * 1.3);
+            float larga = .13 + .035 * k;
+            float torce = sin(p.x * (.8 + k * .11) - t * (.17 + k * .02) + k * 1.45);
+            float a = centro - larga * torce, b = centro + larga * torce;
+            float baixo = min(a, b), cima = max(a, b);
+            if (p.y < baixo - .3 || p.y > cima + .3) continue;            // longe da fita, nada para somar
+            float dentro = smoothstep(baixo - px, baixo + px, p.y) * (1. - smoothstep(cima - px, cima + px, p.y));
+            float v = clamp((p.y - baixo) / max(cima - baixo, px), 0., 1.);
+            float fina = 1. - abs(torce);
+            float seda = mix(.25, 1., torce > 0. ? v : 1. - v);          // degradê de tecido
+            float luz = dentro * seda * (.13 + .30 * fina * fina);
+            float onde = .35 + .65 * (.5 + .5 * sin(p.x * 1.1 - t * .32 + k * 1.9));
+            luz += (exp(-abs(p.y - a) / (px * 1.4)) + exp(-abs(p.y - b) / (px * 1.4))) * .30 * onde;
+            luz += (exp(-abs(p.y - a) * 26.) + exp(-abs(p.y - b) * 26.)) * .055 * onde;
+            luz *= brilho;
+            col = mix(col + fitas[i] * luz, mix(col, fitas[i], clamp(luz * 1.35, 0., .9)), claro);
+          }
+          col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 200.;
+          gl_FragColor = vec4(col, 1.);
+        }`;
+
+      const fragmentRelevo = `
+        precision highp float;
+        uniform vec2 res; uniform float t, brilho, claro;
+        uniform vec3 mouse;                                    // x, y e força
+        uniform vec3 corBaixa, corMeia, corAlta, corLuz;
+
+        vec3 sorteio(vec3 p) {
+          p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
+          return fract(sin(p) * 43758.5453) * 2. - 1.;
         }
-        // ruído mínimo, evita faixas no degradê
-        col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 200.;
-        gl_FragColor = vec4(col, 1.);
-      }`;
+        // devolve a altura (x) e a inclinação (yz) de uma vez, com a derivada feita à mão
+        vec3 canto(vec3 i, vec3 f, vec3 c) { vec3 g = sorteio(i + c); return vec3(dot(g, f - c), g.xy); }
+        vec3 ruido(vec3 p) {
+          vec3 i = floor(p), f = fract(p);
+          vec3 u = f * f * f * (f * (f * 6. - 15.) + 10.);
+          vec2 du = 30. * f.xy * f.xy * (f.xy * (f.xy - 2.) + 1.);
+          vec3 a = mix(canto(i, f, vec3(0., 0., 0.)), canto(i, f, vec3(0., 0., 1.)), u.z);
+          vec3 b = mix(canto(i, f, vec3(1., 0., 0.)), canto(i, f, vec3(1., 0., 1.)), u.z);
+          vec3 c = mix(canto(i, f, vec3(0., 1., 0.)), canto(i, f, vec3(0., 1., 1.)), u.z);
+          vec3 d = mix(canto(i, f, vec3(1., 1., 0.)), canto(i, f, vec3(1., 1., 1.)), u.z);
+          vec3 r = mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+          r.y += du.x * mix(b.x - a.x, d.x - c.x, u.y);
+          r.z += du.y * mix(c.x - a.x, d.x - b.x, u.x);
+          return r;
+        }
+        // terreno em cada ponto, em degraus de 0 a 10: altura (x) e inclinação (yz)
+        vec3 altura(vec2 q) {
+          vec2 p = q * .78 + vec2(t * .022, -t * .013);
+          vec3 h = ruido(vec3(p, t * .055)) * vec3(1., .78, .78)
+                 + ruido(vec3(p * 2.1 + 7.3, t * .075)) * vec3(.30, .4914, .4914);
+          if (mouse.z > .002) {                                // o mouse levanta um morro
+            vec2 m = q - mouse.xy;
+            float morro = .34 * mouse.z * exp(-dot(m, m) * 5.5);
+            h += vec3(morro, -11. * m * morro);
+          }
+          return vec3(clamp(.45 + h.x * .78, 0., .999), h.yz * .78) * 10.;
+        }
+        vec3 tinta(float n) {
+          float k = clamp(n / 9., 0., 1.);
+          return k < .5 ? mix(corBaixa, corMeia, k * 2.) : mix(corMeia, corAlta, k * 2. - 1.);
+        }
+        void main() {
+          float escala = max(res.y, res.x * .62), px = 2. / escala;
+          vec2 q = (gl_FragCoord.xy * 2. - res) / escala;
+          vec3 terreno = altura(q);
+          float h = terreno.x;
+          vec2 sobe = terreno.yz;
+          float g = max(length(sobe), .35);
+          float degrau = floor(h), resto = h - degrau;
+          float daBorda = resto / g, ateProxima = (1. - resto) / g;     // distância até as bordas do degrau
 
-    const prog = gl.createProgram();
-    for (const [tipo, fonte] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
-      const sh = gl.createShader(tipo);
-      gl.shaderSource(sh, fonte); gl.compileShader(sh); gl.attachShader(prog, sh);
+          vec3 col = tinta(degrau);
+          // cada degrau faz sombra no de baixo, mais forte do lado de baixo e da direita
+          float lado = .55 + .45 * dot(sobe / g, normalize(vec2(-.6, .8)));
+          col *= 1. - mix(.62, .20, claro) * lado * exp(-ateProxima * 17.);
+
+          // fio de luz na borda, que corre pelo mapa
+          float c = .5 + .5 * sin(q.x * 1.6 - q.y * 1.1 + degrau * .9 - t * .5), corre = c * c * c;
+          float fio = brilho * (exp(-daBorda / (px * 1.4)) * (.16 + .55 * corre) + exp(-daBorda * 24.) * .16 * corre);
+          fio *= smoothstep(.0, 1.2, h);
+          col = mix(col + corLuz * fio, mix(col, corLuz, clamp(fio * 1.6, 0., 1.)), claro);
+          // suaviza o serrilhado entre um degrau e o anterior
+          col = mix(mix(tinta(degrau - 1.) * .8, col, .5), col, smoothstep(0., px * .9, daBorda));
+
+          col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 200.;
+          gl_FragColor = vec4(col, 1.);
+        }`;
+
+      function montar(fragment) {
+        const prog = gl.createProgram();
+        for (const [tipo, fonte] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+          const sh = gl.createShader(tipo);
+          gl.shaderSource(sh, fonte); gl.compileShader(sh); gl.attachShader(prog, sh);
+        }
+        gl.bindAttribLocation(prog, 0, "a");
+        gl.linkProgram(prog);
+        return gl.getProgramParameter(prog, gl.LINK_STATUS) ? prog : null;
+      }
+      const progOndas = montar(fragmentOndas), progFluxo = montar(fragmentFluxo), progRelevo = montar(fragmentRelevo);
+      if (!progOndas || !progFluxo || !progRelevo) return void avisar({ falhou: true });
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+      const animacoes = {};
+      for (const [nome, prog] of [["ondas", progOndas], ["fluxo", progFluxo], ["relevo", progRelevo]]) {
+        const u = n => gl.getUniformLocation(prog, n);
+        animacoes[nome] = { prog, u, destino: null, atual: null, uCores: {}, uRes: u("res"), uT: u("t"), uBrilho: u("brilho"), uMouse: u("mouse") };
+      }
+      // o que a página manda; "minis" são as miniaturas da tela de configurações
+      const estado = { tamanho: [1, 1], animacao: "ondas", segueMouse: true, parado: false, velocidade: 1, minis: [], ligaMinis: false };
+      const mouse = { x: 0, y: 0, forca: 0, ax: 0, ay: 0, quando: -1e9 };
+      let fase = 0, vel = 1, antes = null, quadros = 0, agendado = false;
+
+      function pintar(nome, w, h, mini) {
+        const { prog, uRes, uT, uBrilho, uMouse, uCores, atual } = animacoes[nome];
+        gl.useProgram(prog);
+        gl.viewport(0, 0, w, h);
+        gl.uniform2f(uRes, w, h);
+        gl.uniform1f(uT, estado.parado ? 8 : fase * RITMO[nome]);
+        gl.uniform1f(uBrilho, BRILHO);
+        gl.uniform3f(uMouse, mouse.x, mouse.y, mini ? 0 : mouse.forca);
+        for (const n in atual) atual[n].length === 1 ? gl.uniform1f(uCores[n], atual[n][0]) : gl.uniform3fv(uCores[n], atual[n]);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      function desenhar() {
+        const [w, h] = estado.tamanho;
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        if (estado.ligaMinis) for (const { nome, canvas: m } of estado.minis) {
+          const k = Math.min(1, w / m.width, h / m.height), mw = Math.round(m.width * k), mh = Math.round(m.height * k);
+          pintar(nome, mw, mh, true);
+          m.getContext("2d").drawImage(canvas, 0, h - mh, mw, mh, 0, 0, m.width, m.height);
+        }
+        pintar(estado.animacao, w, h);
+      }
+      function agendar() {
+        if (agendado) return;
+        agendado = true;
+        requestAnimationFrame(ms => { agendado = false; quadro(ms); });
+      }
+      function quadro(ms) {
+        if (!animacoes.ondas.atual) return;                    // as cores ainda não chegaram
+        const { parado } = estado;
+        // tela de 120 Hz ou mais: pula quadros, porque o movimento é lento e não dá para notar
+        if (antes !== null && !parado && ms - antes < 9.5) return agendar();
+        const dt = Math.min((ms - (antes ?? ms)) / 1000, .1); antes = ms;
+        vel += (estado.velocidade - vel) * (1 - Math.exp(-dt * 2.2));
+        fase += dt * vel;
+        const segue = 1 - Math.exp(-dt * 5), querForca = estado.segueMouse && !parado && ms - mouse.quando < 2500 ? 1 : 0;
+        mouse.x += (mouse.ax - mouse.x) * segue; mouse.y += (mouse.ay - mouse.y) * segue;
+        mouse.forca += (querForca - mouse.forca) * (1 - Math.exp(-dt * 1.8));
+        // a troca de cor acontece aos poucos, de "atual" para "destino"
+        const m = parado ? 1 : 1 - Math.exp(-dt * 2.4);
+        for (const { atual, destino } of Object.values(animacoes))
+          for (const n in atual) atual[n] = atual[n].map((c, i) => c + (destino[n][i] - c) * m);
+        desenhar();
+        if (quadros++ % 20 === 0) avisar({ fase, vel });
+        if (!parado) agendar();
+      }
+
+      return function receber(msg) {
+        for (const n in estado) if (n in msg) estado[n] = msg[n];
+        if (msg.fase !== undefined) { fase = msg.fase; vel = msg.vel; }
+        if (msg.cores) for (const nome in animacoes) {
+          const a = animacoes[nome];
+          a.destino = msg.cores[nome];
+          if (a.atual && !msg.ja) continue;
+          a.atual = { ...a.destino };
+          for (const n in a.atual) a.uCores[n] ??= a.u(n);
+        }
+        if (msg.mouse) {
+          [mouse.ax, mouse.ay] = msg.mouse;
+          if (mouse.forca < .02) { mouse.x = mouse.ax; mouse.y = mouse.ay; }
+          mouse.quando = performance.now();
+        } else if (msg.mouse === null) mouse.quando = -1e9;
+        agendar();
+      };
     }
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { canvas.remove(); return; }
-    gl.useProgram(prog);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const pos = gl.getAttribLocation(prog, "a");
-    gl.enableVertexAttribArray(pos);
-    gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
-    const u = n => gl.getUniformLocation(prog, n);
-    const uRes = u("res"), uT = u("t"), uBrilho = u("brilho");
 
-    // ===== Cores: seis ondas, pintadas com a paleta da página =====
+    // ===== Página: escolhe as cores e manda para o motor =====
+    let canvas = document.getElementById("fundo"), enviar = () => {}, emWorker = false;
+    const parado = matchMedia("(prefers-reduced-motion: reduce)");
+    const tudo = {};                                          // último valor de cada coisa, para poder recomeçar
+    const mandar = msg => { Object.assign(tudo, msg); enviar(msg); };
+
+    let ponto = { fase: 0, vel: VELOCIDADE, quando: performance.now() };
+    function ouvir(msg) {
+      if (msg.falhou) return emWorker ? ligarNaPagina() : desistir();
+      ponto = { ...msg, quando: performance.now() };
+    }
+    function desistir() { canvas.remove(); enviar = () => {}; fundo.ativo = false; }
+    function ligarNaPagina() {                                // navegador antigo: o motor roda na própria página
+      if (emWorker) { const outro = canvas.cloneNode(); canvas.replaceWith(outro); canvas = outro; }
+      emWorker = false;
+      const receber = motor(canvas, ouvir);
+      if (receber) { enviar = receber; receber({ ...tudo, ja: true }); }
+    }
+    function ligar() {
+      if (!canvas.transferControlToOffscreen || !window.Worker) return ligarNaPagina();
+      let worker;
+      try {
+        const codigo = "let receber; onmessage = e => { if (e.data.canvas) receber = (" + motor + ")(e.data.canvas, m => postMessage(m)); else receber?.(e.data); }";
+        worker = new Worker(URL.createObjectURL(new Blob([codigo], { type: "text/javascript" })));
+      } catch { return ligarNaPagina(); }
+      emWorker = true;
+      worker.onmessage = e => ouvir(e.data);
+      worker.onerror = () => { if (emWorker) { worker.terminate(); ligarNaPagina(); } };
+      const tela = canvas.transferControlToOffscreen();
+      worker.postMessage({ canvas: tela }, [tela]);
+      enviar = msg => worker.postMessage(msg, (msg.minis ?? []).map(m => m.canvas));
+    }
+
+    // ===== Cores: pintadas com a paleta da página =====
     const PADRAO = [{ cor: [.10, .42, .72], peso: 1 }, { cor: [.28, .30, .74], peso: 1 }];
-    let paleta = PADRAO;
+    let paletaPerfil = null;                                  // cores do avatar; null fora de um perfil
+    let config = { animacao: "ondas", cor: "padrao", seguir: true, mouse: true };
+    const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+    const paletaDe = animacao => animacao === "ondas" ? paletaPerfil ?? PADRAO
+      : config.seguir && paletaPerfil ? paletaPerfil
+      : config.cor === "padrao" ? PADRAO : [{ cor: hex(config.cor), peso: 1 }];
     const luma = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
     const croma = c => Math.max(...c) - Math.min(...c);
     const ehClaro = () => document.documentElement.dataset.theme === "winter";
@@ -147,7 +488,7 @@
     }
 
     // reparte as seis ondas pelo tamanho de cada cor na foto; toda cor da paleta aparece ao menos uma vez
-    function repartir() {
+    function repartir(paleta) {
       const total = paleta.reduce((t, p) => t + p.peso, 0);
       const lista = paleta.map(p => ({ cor: p.cor, quer: p.peso / total * 6, tem: 1 }));
       while (lista.reduce((t, p) => t + p.tem, 0) < 6) lista.reduce((a, b) => b.quer - b.tem > a.quer - a.tem ? b : a).tem++;
@@ -155,8 +496,8 @@
       while (ondas.length < 6) for (const p of lista) if (p.tem-- > 0 && ondas.length < 6) ondas.push(p.cor);
       return ondas;
     }
-    function calcular() {
-      const claro = ehClaro(), ondas = repartir();
+    function coresOndas() {
+      const claro = ehClaro(), ondas = repartir(paletaDe("ondas"));
       const media = [0, 1, 2].map(i => ondas.reduce((t, c) => t + c[i], 0) / 6);
       const viva = ondas.reduce((a, b) => croma(b) > croma(a) ? b : a);
       const cores = claro
@@ -171,73 +512,182 @@
       cores.claro = [claro ? 1 : 0];
       return cores;
     }
+    function coresFluxo() {
+      const claro = ehClaro(), tons = repartir(paletaDe("fluxo"));
+      const media = saturar([0, 1, 2].map(i => tons.reduce((t, c) => t + c[i], 0) / 6), 1.15);
+      const cores = claro
+        ? { corFundo: clarear(media, .72), corBase: clarear(media, .86) }
+        : { corFundo: comBrilho(media, .045), corBase: comBrilho(media, .125) };
+      for (let i = 0; i < 5; i++) cores["fitas[" + i + "]"] = claro ? clarear(tons[i], .97) : comBrilho(saturar(tons[i], .85), .48);
+      cores.claro = [claro ? 1 : 0];
+      return cores;
+    }
+    function coresRelevo() {
+      const claro = ehClaro(), tons = repartir(paletaDe("relevo"));
+      const media = [0, 1, 2].map(i => tons.reduce((t, c) => t + c[i], 0) / 6);
+      const viva = tons.reduce((a, b) => croma(b) > croma(a) ? b : a);
+      const [baixa, , , meia, , alta] = [...tons].sort((a, b) => luma(a) - luma(b));
+      return claro
+        ? { corBaixa: clarear(media, .80), corMeia: clarear(meia, .87), corAlta: clarear(alta, .94), corLuz: [1, 1, 1], claro: [1] }
+        : { corBaixa: comBrilho(saturar(baixa, 1.1), .035), corMeia: comBrilho(saturar(meia, 1.15), .105),
+            corAlta: comBrilho(saturar(alta, 1.15), .225), corLuz: comBrilho(saturar(viva, 1.1), .62), claro: [0] };
+    }
     // modo escuro: cards, aba de notícias e fundo da página com o tom do avatar, bem escuro
     function tingir() {
       const raiz = document.documentElement.style, tons = { 100: .098, 200: .084, 300: .070 };
-      const ondas = repartir(), media = [0, 1, 2].map(i => ondas.reduce((t, c) => t + c[i], 0) / 6);
+      const paleta = paletaDe(config.animacao), ondas = repartir(paleta);
+      let media = [0, 1, 2].map(i => ondas.reduce((t, c) => t + c[i], 0) / 6);
+      if (paleta.length === 1) media = saturar(media, .5);       // cor escolhida é bem viva: os cards levam só um pouco
       for (const n in tons) {
         if (ehClaro() || paleta === PADRAO) { raiz.removeProperty("--color-base-" + n); continue; }
         const [r, g, b] = comBrilho(media, tons[n]).map(v => Math.round(Math.min(v, 1) * 255));
         raiz.setProperty("--color-base-" + n, `rgb(${r} ${g} ${b})`);
       }
     }
-    let destino = calcular();
-    const atual = { ...destino };       // a troca de cor acontece aos poucos, de "atual" para "destino"
-    const uCores = Object.fromEntries(Object.keys(atual).map(n => [n, u(n)]));
+    const calcular = () => ({ ondas: coresOndas(), fluxo: coresFluxo(), relevo: coresRelevo() });
+    function recalcular(ja = false) { mandar({ cores: calcular(), ja }); tingir(); }
 
-    const parado = matchMedia("(prefers-reduced-motion: reduce)");
-    let fase = 0, vel = VELOCIDADE, velDestino = VELOCIDADE, antes = null;
-    // continua as ondas de onde a página anterior parou
+    function medir() {
+      const dpr = Math.min(devicePixelRatio || 1, 1.5);
+      mandar({ tamanho: [Math.max(1, Math.round(innerWidth * dpr)), Math.max(1, Math.round(innerHeight * dpr))] });
+    }
+    addEventListener("resize", medir);
+    parado.addEventListener("change", () => mandar({ parado: parado.matches }));
+    addEventListener("pointermove", e => {
+      if (e.pointerType === "touch" || config.animacao !== "relevo" || !config.mouse) return;
+      const escala = Math.max(innerHeight, innerWidth * .62);
+      enviar({ mouse: [(e.clientX * 2 - innerWidth) / escala, (innerHeight - e.clientY * 2) / escala] });
+    }, { passive: true });
+    document.documentElement.addEventListener("pointerleave", () => enviar({ mouse: null }));
+
+    // continua a animação de onde a página anterior parou
     try {
       const salvo = JSON.parse(sessionStorage.getItem("fundo"));
-      if (salvo) { fase = salvo.fase; vel = salvo.vel; }
+      if (Number.isFinite(salvo?.fase) && Number.isFinite(salvo.vel)) ponto = { ...salvo, quando: performance.now() };
     } catch {}
     addEventListener("pagehide", () => {
-      try { sessionStorage.setItem("fundo", JSON.stringify({ fase, vel })); } catch {}
+      const { fase, vel, quando } = ponto;
+      try { sessionStorage.setItem("fundo", JSON.stringify({ fase: fase + (performance.now() - quando) / 1000 * vel, vel })); } catch {}
     });
 
-    function desenhar() {
-      const dpr = Math.min(devicePixelRatio || 1, 1.5);
-      const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
-      gl.uniform2f(uRes, w, h);
-      gl.uniform1f(uT, parado.matches ? 8 : fase);
-      gl.uniform1f(uBrilho, BRILHO);
-      for (const n in atual) atual[n].length === 1 ? gl.uniform1f(uCores[n], atual[n][0]) : gl.uniform3fv(uCores[n], atual[n]);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
-    function loop(ms) {
-      const dt = Math.min((ms - (antes ?? ms)) / 1000, .1); antes = ms;
-      vel += (velDestino - vel) * (1 - Math.exp(-dt * 2.2));
-      fase += dt * vel;
-      const m = parado.matches ? 1 : 1 - Math.exp(-dt * 2.4);
-      for (const n in atual) atual[n] = atual[n].map((c, i) => c + (destino[n][i] - c) * m);
-      desenhar();
-      if (!parado.matches) requestAnimationFrame(loop);
-    }
-    requestAnimationFrame(loop);
-    addEventListener("resize", () => { if (parado.matches) desenhar(); });
-    parado.addEventListener("change", () => requestAnimationFrame(loop));
-
+    let abriu = false, minisProntas = false;
     window.fundo = {
-      cores(nova) { if (nova) paleta = nova; destino = calcular(); tingir(); if (parado.matches) requestAnimationFrame(loop); },
-      padrao() { this.cores(PADRAO); },      // volta para o azul da página inicial
-      acelerar(liga) { velDestino = liga ? VELOCIDADE * 7 : VELOCIDADE; },
+      ativo: true,
+      cores(nova) { if (nova) paletaPerfil = nova; recalcular(); },
+      padrao() { paletaPerfil = null; recalcular(); },         // fora de um perfil
+      acelerar(liga) { mandar({ velocidade: liga ? VELOCIDADE * 7 : VELOCIDADE }); },
+      emPerfil: () => paletaPerfil !== null,
+      miniaturas(lista) {
+        if (lista && !minisProntas) {                          // cada canvas só pode ser entregue uma vez
+          minisProntas = true;
+          enviar({ minis: lista.map(c => ({ nome: c.parentElement.dataset.animacao, canvas: emWorker ? c.transferControlToOffscreen() : c })) });
+        }
+        mandar({ ligaMinis: !!lista });
+      },
+      configurar(nova) {
+        const troca = nova.animacao !== config.animacao;
+        const aplicar = () => {
+          config = { ...nova };
+          document.documentElement.dataset.animacao = config.animacao;
+          mandar({ animacao: config.animacao, segueMouse: config.mouse });
+          recalcular(!abriu);                                  // página abrindo: já começa na cor certa
+          abriu = true;
+        };
+        if (!abriu || !troca || parado.matches) return aplicar();
+        // some, troca e volta
+        canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: "forwards" }).finished.then(sumiu => {
+          aplicar();
+          canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380 });
+          sumiu.cancel();
+        });
+      },
     };
+    ligar();
+    medir();
+    mandar({ parado: parado.matches, velocidade: VELOCIDADE, fase: ponto.fase, vel: ponto.vel });
   })();
 
-  // Botão de tema: guarda a escolha neste navegador
-  const botaoTema = document.getElementById("tema");
-  const temaClaro = () => document.documentElement.dataset.theme === "winter";
-  const textoTema = () => { botaoTema.textContent = temaClaro() ? "Modo escuro" : "Modo claro"; };
-  textoTema();
-  botaoTema.addEventListener("click", () => {
-    const claro = !temaClaro();
-    document.documentElement.dataset.theme = claro ? "winter" : "night";
-    try { localStorage.setItem("tema", claro ? "claro" : "escuro"); } catch {}
-    textoTema();
-    fundo.cores();
-  });
+  // ===== Tela de configurações: guarda as escolhas neste navegador =====
+  (() => {
+    const tela = document.getElementById("config"), raiz = document.documentElement;
+    const livre = document.getElementById("cor-livre"), seguir = document.getElementById("seguir"), seguirMouse = document.getElementById("seguir-mouse");
+    const escolha = { animacao: "ondas", cor: "padrao", seguir: true, mouse: true };
+    try {
+      const salvo = JSON.parse(localStorage.getItem("config")) ?? {};
+      if (["ondas", "fluxo", "relevo"].includes(salvo.animacao)) escolha.animacao = salvo.animacao;
+      if (/^#[0-9a-f]{6}$/i.test(salvo.cor) && salvo.cor !== "#1257c9") escolha.cor = salvo.cor.toLowerCase();
+      if (typeof salvo.seguir === "boolean") escolha.seguir = salvo.seguir;
+      if (typeof salvo.mouse === "boolean") escolha.mouse = salvo.mouse;
+    } catch {}
+
+    function mostrar() {
+      const marcar = (el, sim) => el.setAttribute("aria-checked", sim);
+      tela.querySelectorAll("[data-animacao]").forEach(b => marcar(b, b.dataset.animacao === escolha.animacao));
+      tela.querySelectorAll("[data-modo]").forEach(b => marcar(b, (b.dataset.modo === "claro") === (raiz.dataset.theme === "winter")));
+      tela.querySelectorAll("[data-modo]").forEach(b => b.classList.toggle("btn-primary", b.getAttribute("aria-checked") === "true"));
+      const cores = [...tela.querySelectorAll("[data-cor]")];
+      cores.forEach(b => marcar(b, b.dataset.cor === escolha.cor));
+      const propria = !cores.some(b => b.dataset.cor === escolha.cor);
+      if (escolha.cor !== "padrao") livre.value = escolha.cor;
+      livre.parentElement.style.setProperty("--c", livre.value);
+      livre.parentElement.classList.toggle("usada", propria);
+      seguir.checked = escolha.seguir;
+      seguirMouse.checked = escolha.mouse;
+      document.getElementById("config-animacao").hidden = !fundo.ativo;      // navegador sem WebGL
+      document.getElementById("config-mouse").hidden = !fundo.ativo || escolha.animacao !== "relevo" || !matchMedia("(any-hover: hover)").matches;
+      document.getElementById("config-cor").hidden = !fundo.ativo || escolha.animacao === "ondas";
+      // o Tab entra em cada grupo pela opção marcada; as setas andam dentro dele
+      tela.querySelectorAll("[role=radiogroup]").forEach(g => {
+        const itens = [...g.querySelectorAll("[role=radio]")], ativo = itens.find(i => i.getAttribute("aria-checked") === "true") ?? itens[0];
+        itens.forEach(i => { i.tabIndex = i === ativo ? 0 : -1; });
+      });
+    }
+    function aplicar() {
+      try { localStorage.setItem("config", JSON.stringify(escolha)); } catch {}
+      fundo.configurar(escolha);
+      mostrar();
+    }
+    function usarCor(cor) {
+      escolha.cor = cor;
+      if (fundo.emPerfil?.()) escolha.seguir = false;     // num perfil, escolher a cor na mão vale mais que a paleta
+      aplicar();
+    }
+
+    tela.addEventListener("click", e => {
+      const b = e.target.closest("[role=radio]");
+      if (!b) return;
+      if (b.dataset.animacao) { escolha.animacao = b.dataset.animacao; aplicar(); }
+      else if (b.dataset.cor) usarCor(b.dataset.cor);
+      else if (b.dataset.modo) {
+        raiz.dataset.theme = b.dataset.modo === "claro" ? "winter" : "night";
+        try { localStorage.setItem("tema", b.dataset.modo); } catch {}
+        fundo.cores(); mostrar();
+      }
+    });
+    livre.addEventListener("input", () => usarCor(livre.value));
+    seguirMouse.addEventListener("change", () => { escolha.mouse = seguirMouse.checked; aplicar(); });
+    seguir.addEventListener("change", () => { escolha.seguir = seguir.checked; aplicar(); });
+    tela.addEventListener("keydown", e => {
+      const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      const b = e.target.closest("[role=radio]");
+      if (!passo || !b) return;
+      e.preventDefault();
+      const itens = [...b.closest("[role=radiogroup]").querySelectorAll("[role=radio]")];
+      const novo = itens[(itens.indexOf(b) + passo + itens.length) % itens.length];
+      novo.click(); novo.focus();
+    });
+
+    document.getElementById("abrir-config").addEventListener("click", () => {
+      mostrar(); tela.showModal();
+      fundo.miniaturas([...tela.querySelectorAll(".bloco canvas")]);
+      tela.querySelector("[role=radio][aria-checked=true]").focus();
+    });
+    document.getElementById("fechar-config").addEventListener("click", () => tela.close());
+    tela.addEventListener("close", () => fundo.miniaturas(null));
+
+    fundo.configurar(escolha);
+    mostrar();
+  })();
 
   // ===== Troca de página sem recarregar =====
   // busca a próxima página por trás e troca só o miolo: o fundo continua animando sem cortes

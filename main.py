@@ -164,15 +164,20 @@ async def get_profile_info(request: Request, identifier:str):
 
         items_frame = resp_misc.json()["response"].get("avatar_frame", {}).get("image_small", {})
         items_anim_avatar = resp_misc.json()["response"].get("animated_avatar", {}).get("image_small", {})
+        items_background = resp_misc.json()["response"].get("mini_profile_background", {}).get("image_large", {})
 
         full_misc_avatar = None
         full_misc_frame = None
+        full_misc_back = None
 
         if items_frame:
             full_misc_frame = "".join([url_get_misc, items_frame])
         
         if items_anim_avatar:
             full_misc_avatar = "".join([url_get_misc, items_anim_avatar])
+
+        if items_background:
+            full_misc_back = "".join([url_get_misc, items_background])
 
         games = resp_gam.json()["response"].get("games", [])
 
@@ -221,10 +226,9 @@ async def get_profile_info(request: Request, identifier:str):
             "last_online":last_online,
             "online":state,
             "animated_avatar":full_misc_avatar,
-            "frame":full_misc_frame
+            "frame":full_misc_frame,
+            "mini_back":full_misc_back
     }
-
-        guardar_perfil = guardar_perfil_steam(steam_id, profile_dict, game_list)
 
         return templates.TemplateResponse(request, "profile.html", {"player":profile_dict, "games":game_list})
         

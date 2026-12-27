@@ -5,9 +5,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from datetime import datetime
-from datetime import timezone
 import asyncio
 import httpx
+from zoneinfo import ZoneInfo
+from urllib.parse import urlparse
 
 app = FastAPI()
 
@@ -35,6 +36,9 @@ async def get_profile_info(request: Request, identifier:str):
     url_pro = "https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/"
     url_games= "https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v0001/"
     url_achievements = "https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/"
+    
+    url_misc = "https://api.steampowered.com/IPlayerService/GetProfileItemsEquipped/v1/"
+    url_get_misc = "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/"
 
     params_name = {"key": STEAM_API_KEY, "vanityurl":identifier}
 
@@ -45,17 +49,15 @@ async def get_profile_info(request: Request, identifier:str):
 
     if not identifier.isdigit():
 
-        if "https" in identifier:
+        p = urlparse(identifier)
+        pedacos = p.path.strip("/").split("/")
 
-            link_id = identifier.split("/")
 
-            if link_id[4].isdigit():
-
-                steam_id = link_id[4]
+        if p.netloc == "steamcommunity.com":
             
-            else:
+            if len(pedacos[0]) == 2 and len(pedacos) > 1:
 
-                params_name["vanityurl"] = link_id[4]
+                params_name["vanityurl"] = pedacos[1]
 
                 async with httpx.AsyncClient(timeout=12) as client:
                     resp_name = await client.get(url_name, params=params_name)
@@ -69,7 +71,27 @@ async def get_profile_info(request: Request, identifier:str):
                         "index.html",
                         {"error":"O Perfil não existe", "identifier":identifier},
                         status_code=404
-                )     
+                )
+
+            elif len(pedacos[0]) == 8 and len(pedacos) > 1:
+                if len(pedacos[1]) == 17:
+                    steam_id = pedacos[1]
+                else:
+                    return templates.TemplateResponse(
+                        request,
+                        "index.html",
+                        {"error":"O Perfil não existe", "identifier":identifier},
+                        status_code=404
+                )
+
+            
+            else:
+                return templates.TemplateResponse(
+                    request,
+                    "index.html",
+                    {"error":"O Perfil não existe", "identifier":identifier},
+                    status_code=404
+                )
 
         else:    
             async with httpx.AsyncClient(timeout=12) as client:
@@ -77,14 +99,14 @@ async def get_profile_info(request: Request, identifier:str):
 
                 steam_id = resp_name.json()["response"].get("steamid")
                 success = resp_name.json()["response"]["success"]
-        
+            
             if success != 1:
                 return templates.TemplateResponse(
                     request,
                     "index.html",
                     {"error":"O Perfil não existe", "identifier":identifier},
                     status_code=404
-            )   
+                )
 
     elif len(identifier) != 17:
         return templates.TemplateResponse(
@@ -99,12 +121,14 @@ async def get_profile_info(request: Request, identifier:str):
 
     params_pro = {"key": STEAM_API_KEY, "steamids": steam_id}
     params_games = {"key": STEAM_API_KEY, "steamid": steam_id}
+    params_misc = {"steamid": steam_id}
 
     async with httpx.AsyncClient(timeout=12) as client:
     
-        resp_pro, resp_gam = await asyncio.gather(
+        resp_pro, resp_gam, resp_misc = await asyncio.gather(
             client.get(url_pro, params=params_pro),
-            client.get(url_games, params=params_games)
+            client.get(url_games, params=params_games),
+            client.get(url_misc, params=params_misc)
         )
 
     resp_pro.raise_for_status()
@@ -126,12 +150,24 @@ async def get_profile_info(request: Request, identifier:str):
 
     last_online = None
     if ts is not None:
-        last_online = datetime.fromtimestamp(ts, tz=timezone.utc)
+        last_online = datetime.fromtimestamp(ts, tz=ZoneInfo("America/Sao_Paulo"))
         last_online = last_online.strftime("%d/%m/%Y %H:%M") 
 
     online = p["personastate"]
     
     state = bool(online)
+
+    items_frame = resp_misc.json()["response"].get("avatar_frame", {}).get("image_small", {})
+    items_anim_avatar = resp_misc.json()["response"].get("animated_avatar", {}).get("image_small", {})
+
+    full_misc_avatar = None
+    full_misc_frame = None
+
+    if items_frame:
+        full_misc_frame = "".join([url_get_misc, items_frame])
+    
+    if items_anim_avatar:
+        full_misc_avatar = "".join([url_get_misc, items_anim_avatar])
 
     games = resp_gam.json()["response"].get("games", [])
 
@@ -164,6 +200,7 @@ async def get_profile_info(request: Request, identifier:str):
         time_alltime = round(game["playtime_forever"] / 60, 1)
         game_list.append({
             "name":game["name"],
+            "appid":game["appid"],
             "icon":f"https://media.steampowered.com/steamcommunity/public/images/apps/{game['appid']}/{game['img_icon_url']}.jpg",
             "hours_2weeks":time_2weeks,
             "hours_total":time_alltime,
@@ -178,10 +215,68 @@ async def get_profile_info(request: Request, identifier:str):
         "avatar":p["avatarfull"],
         "profile_url":p["profileurl"],
         "last_online":last_online,
-        "online":state
+        "online":state,
+        "animated_avatar":full_misc_avatar,
+        "frame":full_misc_frame
+
     }
 
     return templates.TemplateResponse(request, "profile.html", {"player":profile_dict, "games":game_list})
+
+@app.get("/news/{appid}")
+async def get_news(appid:int):
+
+    news_list = []
+
+    url_news = "https://api.steampowered.com/ISteamNews/GetNewsForApp/v0002/"
+    params_news = {"appid":appid, "count":5, "maxlength": 300, "feeds":"steam_community_announcements"}
+
+    async with httpx.AsyncClient(timeout=12) as client:
+        
+        resp_news = await client.get(url=url_news, params=params_news)
+
+    news = resp_news.json()["appnews"].get("newsitems", [])
+    
+    for new_s in news:
+        img_link = None
+
+        content = new_s["contents"]
+
+        if "{STEAM_CLAN_LOC_IMAGE}" in content:
+            sum = content.split(" ", 1)
+            if len(sum) > 1:
+                img_link = sum[0].replace("{STEAM_CLAN_LOC_IMAGE}", "https://clan.akamai.steamstatic.com/images")
+                summary = sum[1]
+            else:
+                img_link = content.replace("{STEAM_CLAN_LOC_IMAGE}", "https://clan.akamai.steamstatic.com/images")
+                summary = None
+        
+        elif content.startswith("https"):
+            sum = content.split(" ", 1)
+            if len(sum) > 1:
+                summary = sum[1]
+                img_link = sum[0]
+            else:
+                img_link = content
+                summary = None
+
+        else:
+            summary = content
+
+        news_list.append({
+            "title":new_s["title"],
+            "url":new_s["url"],
+            "date":new_s["date"],
+            "summary":summary,
+            "image":img_link   
+        })
+
+    return news_list
+        
+
+
+    
+
 
 
 

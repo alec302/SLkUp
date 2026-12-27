@@ -16,7 +16,7 @@ def retornar_perfil_steam(steam_id):
     TTL = 300 # segundos
     dicts = None
 
-    with closing(sqlite3.connect("steam.db")) as db:
+    with closing(sqlite3.connect("/tmp/steam.db")) as db:
         with db:
             db.execute("CREATE TABLE IF NOT EXISTS cache (chave TEXT PRIMARY KEY, valor TEXT, salvo_em REAL)")
             linha = db.execute("SELECT valor, salvo_em FROM cache WHERE chave = ?", (steam_id,)).fetchone()

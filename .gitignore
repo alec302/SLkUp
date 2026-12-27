@@ -2,3 +2,5 @@
 .env
 
 *old_main.py
+
+*.db
